@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { PassThrough } = require('node:stream');
+const zlib = require('node:zlib');
 const hmrc = require('..');
 
 const settings = { ...hmrc.HOSTS.sandbox, clientId: 'id', clientSecret: 'secret', redirectUri: 'https://app.test/callback', scopes: ['read:vat', 'write:vat'] };
@@ -155,12 +156,38 @@ test('reads browser details for the fraud headers', () => {
   assert.deepStrictEqual([d.timezone, d.screen.width, d.userAgent, d.doNotTrack], ['UTC+01:00', 1920, 'UA', true]);
 });
 
-test('writes a receipt PDF', async () => {
+const RECEIPT = { vrn: '123456789', start: '2026-01-01', end: '2026-03-31', submittedAt: '2026-04-20T10:00:00Z', return: hmrc.toHmrcBody('26A1', { 1: 1, 2: 0, 3: 1, 4: 0, 5: 1, 6: 5, 7: 0, 8: 0, 9: 0 }, true), hmrc: { formBundleNumber: '1' } };
+
+async function receiptPdf(options) {
   const out = new PassThrough();
   const chunks = [];
   out.on('data', (c) => chunks.push(c));
   const done = new Promise((resolve) => out.on('end', resolve));
-  hmrc.writeReceiptPdf({ vrn: '123456789', start: '2026-01-01', end: '2026-03-31', submittedAt: '2026-04-20T10:00:00Z', return: hmrc.toHmrcBody('26A1', { 1: 1, 2: 0, 3: 1, 4: 0, 5: 1, 6: 5, 7: 0, 8: 0, 9: 0 }, true), hmrc: { formBundleNumber: '1' } }, out);
+  hmrc.writeReceiptPdf(RECEIPT, out, null, options);
   await done;
-  assert.ok(Buffer.concat(chunks).subarray(0, 5).toString() === '%PDF-');
+  return Buffer.concat(chunks);
+}
+
+// The drawing instructions of a PDF's pages, unpacked.
+function drawing(pdf) {
+  const text = pdf.toString('latin1');
+  return [...text.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].map((m) => {
+    try { return zlib.inflateSync(Buffer.from(m[1], 'latin1')).toString('latin1'); } catch { return ''; }
+  }).join('\n');
+}
+
+test('writes a receipt PDF', async () => {
+  const pdf = await receiptPdf();
+  assert.ok(pdf.subarray(0, 5).toString() === '%PDF-');
+});
+
+test('the receipt PDF takes the caller’s colours, and is navy without them', async () => {
+  const navy = /0\.098\d* 0\.168\d* 0\.309\d* scn/; // #192B4F
+  const green = /0 0\.454\d* 0\.403\d* scn/; // #007467
+  const plain = drawing(await receiptPdf());
+  assert.match(plain, navy);
+  assert.doesNotMatch(plain, green);
+  const colored = drawing(await receiptPdf({ colors: { title: '#007467', text: '#0C2942' } }));
+  assert.match(colored, green);
+  assert.doesNotMatch(colored, navy);
 });

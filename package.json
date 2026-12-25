@@ -1,6 +1,6 @@
 {
   "name": "munshian-hmrc",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Shared HMRC Making Tax Digital VAT code for the Munshian apps",
   "main": "index.js",
   "files": [
