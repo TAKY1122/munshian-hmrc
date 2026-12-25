@@ -7,7 +7,7 @@ What's in it:
 - **`createClient(settings)`**: HMRC sign-in (OAuth), VAT obligations, submit a return, liabilities, payments, Check a UK VAT number, agent invitations and sandbox test users.
 - **Fraud prevention headers** for the `WEB_APP_VIA_SERVER` connection method: `buildFraudHeaders`, `readDevice`, `clientPort`, and `browser/device-info.js` (the browser half).
 - **The 9 VAT boxes**: HMRC's field names and wording (`BOXES`), `validateBoxes` (HMRC's rules), `toHmrcBody`.
-- **`writeReceiptPdf`**: a PDF copy of a filed return with HMRC's receipt.
+- **`writeReceiptPdf`**: a PDF copy of a filed return with HMRC's receipt. Takes the app's own `logo` and `colors`.
 
 HMRC keys (client ID, secret, redirect address) are **not** kept here. Each app keeps its own in its `.env`.
 

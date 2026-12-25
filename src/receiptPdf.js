@@ -4,10 +4,8 @@ const { BOXES } = require('./vatReturn');
 
 const LABELS = Object.fromEntries(BOXES.map((b) => [b.box, b.hmrcLabel]));
 
-const NAVY = '#192B4F';
-const GREY = '#667085';
-const LINE = '#E5EAF1';
-
+// Used for any colour the caller doesn't give.
+const COLORS = { title: '#192B4F', text: '#192B4F', muted: '#667085', line: '#E5EAF1' };
 
 const PAYMENT = { DD: 'Direct Debit', BANK: 'Bank payment' };
 
@@ -37,24 +35,25 @@ function dateTime(iso) {
 
 // Writes the PDF for one receipt to a stream (e.g. the HTTP response).
 // business: { name, address: [lines] } from the Check a UK VAT number API, or null if it wasn't available.
-// options: { logo (path to a PNG), author (the PDF's author field) }.
-function writeReceiptPdf(receipt, out, business = null, { logo, author = 'Munshian' } = {}) {
+// options: { logo (path to a PNG), author (the PDF's author field), colors: { title, text, muted, line } }.
+function writeReceiptPdf(receipt, out, business = null, { logo, author = 'Munshian', colors = {} } = {}) {
+  const color = { ...COLORS, ...colors };
   const doc = new PDFDocument({ size: 'A4', margin: 56, info: { Title: `VAT return ${receipt.vrn} ${receipt.end || ''}`, Author: author } });
   doc.pipe(out);
   const left = doc.page.margins.left;
   const width = doc.page.width - left - doc.page.margins.right;
 
   if (logo) doc.image(logo, left, 40, { height: 34 });
-  doc.font('Helvetica').fontSize(9).fillColor(GREY)
+  doc.font('Helvetica').fontSize(9).fillColor(color.muted)
     .text(`Generated ${dateTime(new Date().toISOString())}`, left, 52, { width, align: 'right' });
   doc.y = 120;
 
   const name = business && business.name;
-  doc.fillColor(GREY).fontSize(16).text(`Submitted VAT return for ${name || `VAT number ${receipt.vrn}`}`, left);
+  doc.fillColor(color.muted).fontSize(16).text(`Submitted VAT return for ${name || `VAT number ${receipt.vrn}`}`, left);
   doc.moveDown(0.5);
-  doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(24)
+  doc.fillColor(color.title).font('Helvetica-Bold').fontSize(24)
     .text(receipt.start && receipt.end ? `${shortDate(receipt.start)} to ${shortDate(receipt.end)}` : 'VAT return');
-  doc.moveDown(0.6).font('Helvetica').fontSize(11).fillColor(NAVY);
+  doc.moveDown(0.6).font('Helvetica').fontSize(11).fillColor(color.text);
   if (name) {
     doc.font('Helvetica-Bold').text(name).font('Helvetica');
     for (const line of business.address || []) doc.text(line);
@@ -68,18 +67,18 @@ function writeReceiptPdf(receipt, out, business = null, { logo, author = 'Munshi
     const y = doc.y;
     const labelX = left + 56;
     const valueW = 110;
-    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(10.5).fillColor(bold ? NAVY : GREY);
+    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(10.5).fillColor(bold ? color.text : color.muted);
     const labelW = width - 56 - valueW;
     const h = doc.heightOfString(label, { width: labelW });
-    if (title) doc.font('Helvetica-Bold').fillColor(NAVY).text(title, left, y, { width: 50 });
-    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fillColor(bold ? NAVY : GREY).text(label, labelX, y, { width: labelW });
-    doc.fillColor(NAVY).text(value, left + width - valueW, y, { width: valueW, align: 'right' });
+    if (title) doc.font('Helvetica-Bold').fillColor(color.text).text(title, left, y, { width: 50 });
+    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fillColor(bold ? color.text : color.muted).text(label, labelX, y, { width: labelW });
+    doc.fillColor(color.text).text(value, left + width - valueW, y, { width: valueW, align: 'right' });
     doc.y = y + h + 8;
-    doc.moveTo(left, doc.y - 4).lineTo(left + width, doc.y - 4).strokeColor(LINE).lineWidth(0.5).stroke();
+    doc.moveTo(left, doc.y - 4).lineTo(left + width, doc.y - 4).strokeColor(color.line).lineWidth(0.5).stroke();
     doc.x = left;
   };
   const heading = (text) => {
-    doc.moveDown(1.2).font('Helvetica-Bold').fontSize(14).fillColor(NAVY).text(text, left);
+    doc.moveDown(1.2).font('Helvetica-Bold').fontSize(14).fillColor(color.title).text(text, left);
     doc.moveDown(0.5);
   };
 
@@ -105,8 +104,8 @@ function writeReceiptPdf(receipt, out, business = null, { logo, author = 'Munshi
   ].filter(([, v]) => v);
   for (const [label, value] of details) {
     const y = doc.y;
-    doc.font('Helvetica').fontSize(10.5).fillColor(GREY).text(label, left, y, { width: 160 });
-    doc.fillColor(NAVY).text(String(value), left + 170, y, { width: width - 170 });
+    doc.font('Helvetica').fontSize(10.5).fillColor(color.muted).text(label, left, y, { width: 160 });
+    doc.fillColor(color.text).text(String(value), left + 170, y, { width: width - 170 });
     doc.y = Math.max(doc.y, y + 14) + 4;
   }
 
